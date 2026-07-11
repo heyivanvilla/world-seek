@@ -473,6 +473,44 @@ input:focus {
   }
 }
 
+/* Small icon-only button sitting left of "Copy invite link" in the Lobby row —
+   flex-shrink: 0 so it keeps its square shape while the row's alignItems:
+   stretch matches its height to the adjacent buttons. */
+.qr-button {
+  width: 44px;
+  flex-shrink: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Full-screen QR view (not a dialog over the lobby — a solid replacement
+   screen, since scanning it should read clearly at any distance). */
+.qr-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 24px;
+  animation: modal-fade-in 0.2s ease both;
+}
+
+/* Kraft-card frame around the QR svg — fixed light colors (not theme vars) so
+   contrast for scanning stays high regardless of theme. */
+.qr-code-wrap {
+  padding: 20px;
+  background: #f4ecd8;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-offset);
+  line-height: 0;
+}
+
 /* Top-right menu — a single icon button that opens a small panel holding the
    exit/leave action. Sits above every phase overlay so it's always tappable; the
    hiding-phase .roster (also top-right) drops below it so the two don't collide. */
