@@ -10,7 +10,7 @@ import { computeScore, haversineKm } from "../shared/scoring";
 import { generatePlayerId, generateRoomCode, generateToken } from "../shared/codes";
 import { DEFAULT_EMOJI, isValidEmoji } from "../shared/emojis";
 
-const MAX_PLAYERS = 12;
+const MAX_PLAYERS = 10;
 
 export function createRoom(
   gmName: string,
@@ -38,7 +38,7 @@ export function createRoom(
 function newPlayer(name: string, isGameMaster: boolean, emoji?: string): Player {
   return {
     id: generatePlayerId(),
-    name: name.trim().slice(0, 24) || "Player",
+    name: String(name ?? "").trim().slice(0, 24) || "Player",
     // Coerce unknown/missing ids to the default so a client can't inject an
     // arbitrary image path; uniqueness is enforced separately in addPlayer.
     emoji: emoji && isValidEmoji(emoji) ? emoji : DEFAULT_EMOJI,
@@ -66,7 +66,7 @@ export type AddResult =
 export function addPlayer(room: Room, name: string, emoji?: string): AddResult {
   if (room.phase !== "lobby") return { ok: false, error: "in_progress" };
   if (room.players.length >= MAX_PLAYERS) return { ok: false, error: "full" };
-  const trimmed = name.trim().slice(0, 24);
+  const trimmed = String(name ?? "").trim().slice(0, 24);
   if (
     room.players.some(
       (p) => p.name.toLowerCase() === trimmed.toLowerCase(),

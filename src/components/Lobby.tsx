@@ -70,7 +70,7 @@ export default function Lobby({ state, onStart, speakingIds }: Props) {
           <div className="card stack">
             <div className="row" style={{ justifyContent: "space-between" }}>
               <span className="eyebrow">Players ({state.players.length})</span>
-              <span className="muted">1 solo · 2–12 multiplayer</span>
+              <span className="muted">1 solo · 2–10 multiplayer</span>
             </div>
             <PlayerList players={state.players} speakingIds={speakingIds} />
           </div>

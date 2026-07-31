@@ -176,11 +176,12 @@ export interface PublicState {
 // Socket payloads
 // ---------------------------------------------------------------------------
 
-export interface CreateAck {
-  code: string;
-  sessionToken: string;
-  playerId: string;
-}
+export type CreateAck =
+  | { ok: true; code: string; sessionToken: string; playerId: string }
+  // "server_full": at capacity (room cap or per-socket limit) — try again later.
+  // "budget": this month's Google Maps budget is spent, so the site is closed
+  // until the 1st. Not retriable; the client shows the self-host page.
+  | { ok: false; error: "server_full" | "budget" };
 
 export type JoinError =
   | "not_found"
@@ -204,7 +205,8 @@ export type ReconnectAck =
 
 // Acknowledgement for fire-and-forget game actions (start/hide/guess/next/lobby).
 // Lets the client tell a dropped or stale seat (`not_seated` — retriable after a
-// reconnect) apart from a genuine refusal (`rejected` — wrong phase / not host).
+// reconnect) apart from a genuine refusal (`rejected` — wrong phase / not host)
+// or a spent Maps budget (`budget` — never retriable, shows the self-host page).
 export type ActionAck =
   | { ok: true }
-  | { ok: false; reason: "not_seated" | "rejected" };
+  | { ok: false; reason: "not_seated" | "rejected" | "budget" };

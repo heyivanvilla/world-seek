@@ -38,6 +38,9 @@ export function useGame(code: string) {
   const [status, setStatus] = useState<GameStatus>("connecting");
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
+  // Set if the server refuses to start a game because the month's Google Maps
+  // budget is spent. Terminal for this room — nothing here can retry it.
+  const [budgetBlocked, setBudgetBlocked] = useState(false);
   const inGame = useRef(false);
 
   // Whether the SERVER currently recognizes our live socket as our seat. Tracked
@@ -130,11 +133,16 @@ export function useGame(code: string) {
 
     const send = () => {
       emitAction<ActionAck>(event, payload).then((res) => {
-        if (!res.ok && res.reason === "not_seated") {
+        if (res.ok) return;
+        if (res.reason === "not_seated") {
           reseatRef.current().then((ok) => {
             if (ok) emitAction<ActionAck>(event, payload);
           });
+          return;
         }
+        // Out of Maps budget. Never replay this — it can't succeed until the
+        // meter rolls over — and surface it, or the tap looks like it vanished.
+        if (res.reason === "budget") setBudgetBlocked(true);
       });
     };
 
@@ -223,6 +231,7 @@ export function useGame(code: string) {
     status,
     error,
     connected,
+    budgetBlocked,
     join,
     peek,
     start,

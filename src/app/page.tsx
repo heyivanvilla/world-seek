@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { emitAck } from "@/lib/socket";
 import { saveSession } from "@/lib/session";
 import { DEFAULT_EMOJI } from "@/shared/emojis";
+import BudgetClosed from "@/components/BudgetClosed";
 import EmojiPicker from "@/components/EmojiPicker";
 import SfxControl from "@/components/SfxControl";
 import type { CreateAck } from "@/shared/types";
@@ -15,18 +16,50 @@ export default function Home() {
   const [emoji, setEmoji] = useState(DEFAULT_EMOJI);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [textChat, setTextChat] = useState(false);
   const [voiceChat, setVoiceChat] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // Null until we've asked; true once the month's Maps budget is spent.
+  const [closed, setClosed] = useState(false);
+
+  // Ask the server whether it can still afford to run games, so a visitor sees
+  // the closed page up front rather than after typing a name and hitting start.
+  useEffect(() => {
+    let live = true;
+    fetch("/api/budget")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => {
+        if (live && s?.exhausted) setClosed(true);
+      })
+      // A failed check is not a reason to close the door — the server refuses
+      // authoritatively at game:create anyway.
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
 
   async function startGame() {
     if (!name.trim() || busy) return;
     setBusy(true);
+    setError(null);
     const res = await emitAck<CreateAck>("game:create", {
       gmName: name.trim(),
       gmEmoji: emoji,
       settings: { textChat, voiceChat },
     });
+    if (!res.ok) {
+      // The budget ran out between page load and now — swap to the closed page
+      // rather than inviting a retry that can't succeed until the 1st.
+      if (res.error === "budget") {
+        setClosed(true);
+        return;
+      }
+      setError("The server is at capacity right now — please try again in a moment.");
+      setBusy(false);
+      return;
+    }
     saveSession(res.code, {
       sessionToken: res.sessionToken,
       playerId: res.playerId,
@@ -53,6 +86,8 @@ export default function Home() {
     if (!c) return;
     router.push(`/game/${encodeURIComponent(c)}`);
   }
+
+  if (closed) return <BudgetClosed />;
 
   return (
     <div className="center-screen">
@@ -113,6 +148,12 @@ export default function Home() {
             {busy ? "Creating…" : "Start game"}
           </button>
         </div>
+
+        {error && (
+          <p className="muted" role="alert" style={{ color: "#c0392b" }}>
+            {error}
+          </p>
+        )}
 
         {settingsOpen && (
           <div className="modal-backdrop" onClick={() => setSettingsOpen(false)}>

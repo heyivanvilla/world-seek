@@ -22,6 +22,43 @@ export function deleteRoom(code: string): void {
   const key = code.toLowerCase();
   rooms.delete(key);
   chatHistory.delete(key);
+  emptySince.delete(key);
+}
+
+/** Current number of rooms held in memory (for the creation cap). */
+export function roomCount(): number {
+  return rooms.size;
+}
+
+// When a room was first observed with zero connected players (for idle sweeping).
+const emptySince = new Map<string, number>();
+
+/**
+ * Drop rooms that have had no connected players for longer than ttlMs. A room
+ * with at least one live player is kept and its idle timer reset. Returns the
+ * number of rooms removed. Called on an interval so closed tabs / abandoned
+ * games can't leak memory indefinitely.
+ */
+export function sweepIdleRooms(ttlMs: number): number {
+  const now = Date.now();
+  let dropped = 0;
+  for (const [key, room] of rooms) {
+    const hasConnected = room.players.some((p) => p.connected);
+    if (hasConnected) {
+      emptySince.delete(key);
+      continue;
+    }
+    const since = emptySince.get(key);
+    if (since === undefined) {
+      emptySince.set(key, now);
+    } else if (now - since >= ttlMs) {
+      rooms.delete(key);
+      chatHistory.delete(key);
+      emptySince.delete(key);
+      dropped++;
+    }
+  }
+  return dropped;
 }
 
 export function getChatHistory(code: string): ChatMessage[] {

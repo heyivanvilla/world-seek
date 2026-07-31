@@ -20,6 +20,12 @@ RUN npm run build
 FROM base AS runner
 ENV NODE_ENV=production
 RUN useradd -m -u 1001 appuser
+# Maps-budget counter lives here (BUDGET_STATE_PATH, default /data/budget.json).
+# Created and chowned up front so a volume mounted at /data is writable by the
+# unprivileged runtime user — otherwise the counter falls back to memory-only
+# and resets on every redeploy.
+RUN mkdir -p /data && chown appuser:appuser /data
+VOLUME ["/data"]
 # Full node_modules kept on purpose: `npm start` -> `tsx server/index.ts` needs tsx,
 # cross-env, next and the TS source (server/, src/) at runtime.
 COPY --from=build /app/node_modules ./node_modules

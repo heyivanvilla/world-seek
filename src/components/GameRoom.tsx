@@ -3,6 +3,7 @@
 import { useGame } from "@/lib/useGame";
 import { useTextChat } from "@/lib/useTextChat";
 import { useVoiceChat } from "@/lib/useVoiceChat";
+import BudgetClosed from "./BudgetClosed";
 import GameMenu from "./GameMenu";
 import JoinForm from "./JoinForm";
 import Lobby from "./Lobby";
@@ -26,6 +27,10 @@ export default function GameRoom({ code }: { code: string }) {
     game.state?.players ?? [],
     game.state?.youId ?? "",
   );
+
+  // The host tried to start and the month's Maps budget is gone. Explain it here
+  // rather than leaving the start button looking broken.
+  if (game.budgetBlocked) return <BudgetClosed inGame />;
 
   if (game.status === "connecting") {
     return (

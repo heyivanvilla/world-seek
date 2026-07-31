@@ -136,6 +136,47 @@ NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your-key docker compose up --build
 | `NEXT_PUBLIC_TURN_URL` | **build** | — | Your own TURN server URL (e.g. `turn:turn.yourdomain.com:3478`); see [Voice chat & TURN](#-voice-chat--turn) below |
 | `NEXT_PUBLIC_TURN_USERNAME` | **build** | — | TURN credential username, paired with `NEXT_PUBLIC_TURN_URL` |
 | `NEXT_PUBLIC_TURN_CREDENTIAL` | **build** | — | TURN credential password, paired with `NEXT_PUBLIC_TURN_URL` |
+| `MAPS_BUDGET_USD` | runtime | — | Monthly Google Maps spend cap in USD (defaults to `20`); see [Capping your Maps bill](#-capping-your-maps-bill) |
+| `BUDGET_STATE_PATH` | runtime | — | Where the budget counter is stored (defaults to `/data/budget.json`) |
+
+### 💸 Capping your Maps bill
+
+Every map and Street View panorama the game draws is a **billed Google API call**, so the cost
+scales with how much people play. Roughly:
+
+| | Dynamic Maps | Dynamic Street View | Cost |
+|---|---|---|---|
+| One player, one full game | ~30 loads | ~15 panoramas | **~$0.42** |
+| A 10-person game, all rounds | ~300 | ~150 | **~$4.20** |
+| One solo session (5 rounds) | ~10 | ~5 | **~$0.14** |
+
+Google gives you 10,000 free map loads and 5,000 free panoramas a month — about **330
+player-games** — and charges $7 and $14 per 1,000 after that.
+
+So the server meters itself. Each game start charges the connected player count against a
+monthly budget (`MAPS_BUDGET_USD`, default `$20` ≈ 380 player-games — 38 ten-person games, or
+190 two-player ones, or any mix). When it runs out the site closes with a page explaining why
+and pointing at this repo, and the counter resets on the 1st. `GET /api/budget` reports where
+you are:
+
+```bash
+curl https://worldseek.yourdomain.com/api/budget
+# {"period":"2026-07","mapLoads":4230,"panoLoads":2115,...,"playerGamesLeft":239}
+```
+
+> **The counter needs a persistent volume.** It's a small JSON file at `BUDGET_STATE_PATH`, and
+> without a volume it resets on every redeploy — i.e. the cap stops working exactly when you're
+> relying on it. Mount one at `/data` (the image already creates it owned by the runtime user).
+> If the path isn't writable the server logs a loud warning and keeps counting in memory rather
+> than failing.
+
+The per-game numbers above are estimates — how much players wander in Street View moves them,
+and abandoned games get charged in full at start. Expect ±30%. Compare `/api/budget` against
+the Cloud console's Dynamic Maps / Dynamic Street View metrics after a few weeks and tune the
+constants at the top of `src/server-logic/budget.ts`. It's also worth setting a **`Map loads per
+day` quota** (~380) on the Maps JavaScript API in Google Cloud as a hard backstop underneath
+this — note that Google exposes no equivalent quota for Street View panoramas, which is half
+the reason this app-level meter exists.
 
 ### 🎙️ Voice chat & TURN
 
