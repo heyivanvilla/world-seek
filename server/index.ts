@@ -4,7 +4,7 @@ import next from "next";
 import { Server } from "socket.io";
 import { registerHandlers } from "./handlers";
 import { sweepIdleRooms } from "../src/server-logic/store";
-import { budgetStatus } from "../src/server-logic/budget";
+import { budgetStatus, logBudgetAtBoot } from "../src/server-logic/budget";
 
 const dev = process.env.NODE_ENV !== "production";
 const port = parseInt(process.env.PORT || "3000", 10);
@@ -67,5 +67,6 @@ app.prepare().then(() => {
 
   server.listen(port, () => {
     console.log(`> World Seek ready on http://localhost:${port}`);
+    logBudgetAtBoot();
   });
 });

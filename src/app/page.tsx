@@ -20,7 +20,7 @@ export default function Home() {
   const [textChat, setTextChat] = useState(false);
   const [voiceChat, setVoiceChat] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // Null until we've asked; true once the month's Maps budget is spent.
+  // True once the month's Maps budget is spent and the site is closed.
   const [closed, setClosed] = useState(false);
 
   // Ask the server whether it can still afford to run games, so a visitor sees

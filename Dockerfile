@@ -24,8 +24,12 @@ RUN useradd -m -u 1001 appuser
 # Created and chowned up front so a volume mounted at /data is writable by the
 # unprivileged runtime user — otherwise the counter falls back to memory-only
 # and resets on every redeploy.
+#
+# Deliberately NOT a `VOLUME` instruction: that creates an *anonymous* volume,
+# which a redeploy replaces with an empty one — persistence that looks real and
+# isn't. Mount a named volume here instead (see compose.yaml), and check the
+# [budget] line the server logs at boot to confirm it stuck.
 RUN mkdir -p /data && chown appuser:appuser /data
-VOLUME ["/data"]
 # Full node_modules kept on purpose: `npm start` -> `tsx server/index.ts` needs tsx,
 # cross-env, next and the TS source (server/, src/) at runtime.
 COPY --from=build /app/node_modules ./node_modules

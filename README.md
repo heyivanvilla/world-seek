@@ -107,23 +107,13 @@ docker run -p 3000:3000 \
 
 ### Or with `docker compose`
 
-```yaml
-# compose.yaml
-services:
-  world-seek:
-    build:
-      context: .
-      args:
-        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}
-    ports:
-      - "3000:3000"
-    environment:
-      ALLOWED_ORIGIN: https://worldseek.yourdomain.com
-    restart: unless-stopped
-```
+A [`compose.yaml`](compose.yaml) is included. It already declares the named volume the
+[Maps budget cap](#-capping-your-maps-bill) needs, so nothing extra to wire up:
 
 ```bash
-NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your-key docker compose up --build
+NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your-key \
+ALLOWED_ORIGIN=https://worldseek.yourdomain.com \
+docker compose up --build
 ```
 
 ### Environment variables
@@ -164,11 +154,21 @@ curl https://worldseek.yourdomain.com/api/budget
 # {"period":"2026-07","mapLoads":4230,"panoLoads":2115,...,"playerGamesLeft":239}
 ```
 
-> **The counter needs a persistent volume.** It's a small JSON file at `BUDGET_STATE_PATH`, and
-> without a volume it resets on every redeploy — i.e. the cap stops working exactly when you're
-> relying on it. Mount one at `/data` (the image already creates it owned by the runtime user).
-> If the path isn't writable the server logs a loud warning and keeps counting in memory rather
-> than failing.
+> **The counter needs a persistent volume**, or it resets on every redeploy — i.e. the cap stops
+> working exactly when you're relying on it. With `docker compose` this is already handled.
+> Deploying straight from the Dockerfile (including most PaaS setups), mount a volume at `/data`
+> yourself — the image creates the directory owned by the runtime user, but only your host can
+> make it outlive the container.
+>
+> The server prints where it stands on every boot, so you can tell which you got:
+>
+> ```
+> [budget] 2026-07: 4230/11428 map loads, 2115/5714 panoramas — 239 player-games left on a $20 cap
+> ```
+>
+> If instead you see `no saved counter … starting this month at zero` after **every** deploy, the
+> volume isn't persisting and the cap isn't capping. (If the path isn't writable at all, the
+> server says so loudly and keeps counting in memory rather than failing.)
 
 The per-game numbers above are estimates — how much players wander in Street View moves them,
 and abandoned games get charged in full at start. Expect ±30%. Compare `/api/budget` against

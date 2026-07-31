@@ -78,6 +78,10 @@ function emptyState(): BudgetState {
 // Set once if the state file turns out to be unusable, so the warning is logged
 // a single time rather than on every charge.
 let degraded = false;
+// Whether we picked up an existing counter for this month at boot. False after a
+// genuine first run of the month — but also after a redeploy that threw away a
+// non-persistent /data, which is the failure this flag exists to expose.
+let restored = false;
 
 function degrade(action: string, err: unknown): void {
   if (degraded) return;
@@ -102,6 +106,7 @@ function load(): BudgetState {
     }
     // A stale period means we've rolled into a new month since the last write.
     if (raw.period !== currentPeriod()) return emptyState();
+    restored = true;
     return { period: raw.period, mapLoads: raw.mapLoads, panoLoads: raw.panoLoads };
   } catch (err) {
     // A missing file on first boot is normal, not a degradation.
@@ -185,6 +190,9 @@ export interface BudgetStatus {
   playerGamesLeft: number;
   /** True if the counters aren't being persisted (see the degrade warning). */
   degraded: boolean;
+  /** True if this month's counter was picked up from disk at boot. */
+  restored: boolean;
+  statePath: string;
 }
 
 export function budgetStatus(): BudgetStatus {
@@ -206,5 +214,31 @@ export function budgetStatus(): BudgetStatus {
     exhausted: playerGamesLeft < 1,
     playerGamesLeft,
     degraded,
+    restored,
+    statePath: STATE_PATH,
   };
+}
+
+/**
+ * Log where the budget stands at startup. Worth doing loudly: a counter sitting
+ * on a non-persistent path resets on every redeploy, and unlike an unwritable
+ * path that failure is completely silent — the file writes fine, it just isn't
+ * the same file next time. Seeing "no saved counter" after every deploy is the
+ * tell that the cap isn't actually capping anything.
+ */
+export function logBudgetAtBoot(): void {
+  const s = budgetStatus();
+  console.log(
+    `[budget] ${s.period}: ${s.mapLoads}/${s.mapCeiling} map loads, ` +
+      `${s.panoLoads}/${s.panoCeiling} panoramas — ${s.playerGamesLeft} ` +
+      `player-games left on a $${s.budgetUsd} cap`,
+  );
+  if (!s.restored && !s.degraded) {
+    console.log(
+      `[budget] no saved counter at ${s.statePath} — starting this month at zero. ` +
+        `Normal on the 1st or on a first deploy. If you see this after EVERY ` +
+        `deploy, ${s.statePath} is not on a persistent volume and the spend cap ` +
+        `is not working.`,
+    );
+  }
 }
