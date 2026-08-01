@@ -201,5 +201,7 @@ export function projectFor(room: Room, viewerId: string): PublicState {
     livePins,
 
     result,
+
+    leaderboardSubmitted: room.leaderboardSubmitted,
   };
 }

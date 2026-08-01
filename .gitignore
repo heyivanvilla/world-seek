@@ -13,6 +13,10 @@ next-env.d.ts
 .env.*
 !.env.example
 
+# local dev state (budget counter, leaderboard) — see BUDGET_STATE_PATH /
+# LEADERBOARD_STATE_PATH in .env.example. In production these live on /data.
+.data*/
+
 # logs
 *.log
 

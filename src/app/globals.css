@@ -956,14 +956,182 @@ input:focus {
   border-color: var(--danger);
 }
 
-.player-row {
+/* Score lists stay narrow. The results panel is half the viewport, so an
+   unconstrained row put a name and its number ~600px apart and made reading a
+   scoreboard an eye-tracking exercise. 420px is about as wide as a row can get
+   and still be taken in at a glance. */
+.score-list {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+  margin-inline: auto;
+}
+
+/* Two columns rather than flex + space-between, so the numbers line up down the
+   list instead of drifting with each name's length. */
+.player-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   padding: 8px 12px;
   border-radius: var(--radius);
   background: var(--bg-elev-2);
   border: 1px solid var(--border);
+}
+
+/* Let the name column actually shrink — a grid track won't go below its content
+   without this, which would push the score back out past the row's edge. */
+.player-row > .row {
+  min-width: 0;
+}
+
+/* Names run to 24 characters; truncate rather than shove the number off. */
+.player-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Everything sharing the row with a name — the distance, "you", "host" — holds
+   its size. Without this they're shrinkable flex items too, and "88 km" breaks
+   across two lines while the name still has room to give. The name is the only
+   thing in the row that should yield. */
+.player-row .badge,
+.player-row .muted {
+  flex: none;
+  white-space: nowrap;
+}
+
+.player-score {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The viewer's own row, highlighted in place on the leaderboard. */
+.player-row.is-you {
+  background: rgba(74, 93, 47, 0.16);
+  border-color: var(--good);
+}
+
+/* Rank column — fixed width so "1." and "50." don't shift the avatars. */
+.player-rank {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+  min-width: 46px;
+}
+
+/* Leaderboard names are always exactly three letters, so unlike .player-name
+   they never need truncating — and shouldn't, since "BAD" ellipsised to "B."
+   loses the only thing identifying the run. */
+.player-initials {
+  flex: none;
+  white-space: nowrap;
+  letter-spacing: 0.08em;
+}
+
+/* The "…and here's where you actually landed" gap on a board you didn't crack. */
+.board-gap {
+  text-align: center;
+  color: var(--text-dim);
+  letter-spacing: 0.3em;
+  line-height: 1;
+  padding: 2px 0;
+}
+
+/* --- arcade initials entry -------------------------------------------------
+   Three big slots over one real <input>. The input carries the caret, the
+   selection, IME, mobile keyboards and paste; the slots are just paint. Trying
+   to run three separate inputs (or a keydown-driven letter cycler) breaks
+   backspace and Android soft keyboards in ways that aren't worth the trouble. */
+.initials-field {
+  position: relative;
+  align-self: center;
+}
+
+/* Sits behind the slots, invisible but focusable — it owns the keyboard, the
+   caret and the actual value. Taps on the gaps between slots land here and
+   focus it; taps on a slot are handled by the slot itself. */
+.initials-input {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  opacity: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+/* Above the input, so a slot can be tapped to jump back and redo that letter.
+   The container itself stays transparent to taps so the gaps between slots fall
+   through to the input and still focus it. */
+.initials-slots {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.initials-slot {
+  pointer-events: auto;
+}
+
+.initials-slot {
+  cursor: pointer;
+  user-select: none;
+  width: 64px;
+  height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 48px;
+  line-height: 1;
+  color: var(--text);
+  background: var(--bg-elev-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: inset 1px 1px 0 rgba(20, 17, 13, 0.15);
+}
+
+/* The slot the next letter will land in, while the field has focus. */
+.initials-slot.is-active {
+  border-color: var(--accent);
+  box-shadow: inset 1px 1px 0 rgba(20, 17, 13, 0.15), 0 0 0 2px var(--accent);
+}
+
+/* Blinking underscore in the cursor's slot while it's still empty — the cabinet
+   tell. A cursor on a slot that already has a letter shows the ring instead. */
+.initials-slot.is-active:empty::after {
+  content: "_";
+  color: var(--accent);
+  animation: initials-blink 1s steps(2, start) infinite;
+}
+
+@keyframes initials-blink {
+  to {
+    opacity: 0;
+  }
+}
+
+
+@media (max-width: 560px) {
+  .initials-slot {
+    width: 54px;
+    height: 66px;
+    font-size: 40px;
+  }
+
+  /* Every pixel the rank reserves comes straight out of the name, and on a
+     phone the name is what's already starved. Let it size to its content. */
+  .player-rank {
+    min-width: 0;
+  }
 }
 
 .scorebar {

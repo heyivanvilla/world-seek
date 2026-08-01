@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Server, Socket } from "socket.io";
 import type {
   ActionAck,
+  BoardAck,
   ChatMessage,
   CreateAck,
   HidingSpot,
@@ -11,6 +12,7 @@ import type {
   ReconnectAck,
   Room,
   Settings,
+  SubmitScoreAck,
 } from "../src/shared/types";
 import {
   addChatMessage,
@@ -53,6 +55,12 @@ import {
   multiplayerUnits,
   soloUnits,
 } from "../src/server-logic/budget";
+import {
+  normalizeInitials,
+  submitScore,
+  topScores,
+  totalScores,
+} from "../src/server-logic/leaderboard";
 import {
   isValidHidingSpot,
   isValidLatLng,
@@ -404,6 +412,65 @@ export function registerHandlers(io: Server): void {
       broadcastState(io, s.room);
       reply(cb, { ok: true });
     });
+
+    // ---------------------------------------------------------------------------
+    // Leaderboard
+    // ---------------------------------------------------------------------------
+
+    // Public read — anyone can look at the board without playing, so this
+    // deliberately doesn't require a seat.
+    //
+    // Socket.IO always puts the ack callback last, but whether there's a payload
+    // slot ahead of it depends on the caller: emitAck always sends one (even as
+    // `undefined`), emitAction omits it. Binding a fixed first parameter to the
+    // callback silently breaks for one of them — the handler returns without
+    // ever acking and the caller's promise stays pending forever, which is a
+    // button stuck on "Loading…" with no error. Read it off the end instead.
+    socket.on("leaderboard:top", (...args: unknown[]) => {
+      const ack = args[args.length - 1];
+      if (typeof ack !== "function") return;
+      const reply = ack as (res: BoardAck) => void;
+      // Short enough not to bite a player navigating between the board and the
+      // scores; long enough that it can't be used as a broadcast amplifier.
+      if (!rateOk(socket, "board", 250)) return reply({ ok: false });
+      reply({ ok: true, top: topScores(), total: totalScores() });
+    });
+
+    // Record a finished solo run. The score is read off the server's own room
+    // state — never from the payload — so the only thing the client contributes
+    // is three letters.
+    socket.on(
+      "leaderboard:submit",
+      (payload: { initials: string }, ack: (res: SubmitScoreAck) => void) => {
+        if (typeof ack !== "function") return;
+        // A refusal still costs an attempt, so this can't be used to hunt for
+        // an accepted spelling — but it's short enough that a player who hits
+        // the blocklist can retype three letters and try again immediately.
+        if (!rateOk(socket, "submit", 400)) return ack({ ok: false, error: "rejected" });
+        const s = seat(socket);
+        if (!s) return ack({ ok: false, error: "rejected" });
+
+        // Solo only, and only once the run is actually over: a mid-game
+        // submission would bank a partial score, and multiplayer scores aren't
+        // comparable to anyone else's (see leaderboard.ts).
+        if (s.room.mode !== "solo" || s.room.phase !== "finished")
+          return ack({ ok: false, error: "rejected" });
+        if (s.room.leaderboardSubmitted) return ack({ ok: false, error: "already_submitted" });
+
+        const player = findPlayer(s.room, s.playerId);
+        if (!player || player.totalScore <= 0) return ack({ ok: false, error: "rejected" });
+
+        const initials = normalizeInitials(toSafeString(payload?.initials, 8));
+        if (!initials) return ack({ ok: false, error: "bad_initials" });
+
+        // Set before writing, so a duplicate event racing this one is refused
+        // rather than recording the same run twice.
+        s.room.leaderboardSubmitted = true;
+        const placement = submitScore(initials, player.emoji, player.totalScore);
+        ack({ ok: true, ...placement });
+        broadcastState(io, s.room);
+      },
+    );
 
     // ---------------------------------------------------------------------------
     // Text chat

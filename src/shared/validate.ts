@@ -44,25 +44,23 @@ export function pickHidingSpot(v: HidingSpot): HidingSpot {
 }
 
 /**
- * Whitelist + clamp client-supplied settings. Only known keys survive, each
- * type-checked and range-clamped, so a client can't inject junk keys, huge
- * payloads, or values (NaN maxPoints, 1e9 rounds) that poison scoring or bloat
- * every broadcast. Unknown/invalid fields fall back to the default.
+ * Whitelist client-supplied settings. Only chat is actually a player choice, so
+ * only chat survives: the scoring fields (maxPoints, scoreScaleKm, soloRounds)
+ * are fixed constants on DEFAULT_SETTINGS and are NOT accepted from the wire.
+ *
+ * They used to be, even though no UI ever exposed them — which meant a crafted
+ * socket payload could run a 20-round, 1,000,000-point solo game and own the
+ * leaderboard outright. A board is only meaningful if everyone played the same
+ * game, so the rules stop being negotiable here, at the trust boundary. That
+ * also keeps the Maps budget honest: game:start charges soloUnits(soloRounds)
+ * before the game transitions, so a client-supplied round count would be spent
+ * before any later guard could reject it.
  */
 export function sanitizeSettings(v: unknown): Partial<Settings> {
   if (typeof v !== "object" || v === null) return {};
   const o = v as Record<string, unknown>;
   const out: Partial<Settings> = {};
 
-  if (isFiniteInRange(o.maxPoints, 1, 1_000_000)) {
-    out.maxPoints = Math.round(o.maxPoints);
-  }
-  if (isFiniteInRange(o.scoreScaleKm, 1, 40_000)) {
-    out.scoreScaleKm = o.scoreScaleKm;
-  }
-  if (isFiniteInRange(o.soloRounds, 1, 20)) {
-    out.soloRounds = Math.round(o.soloRounds);
-  }
   if (typeof o.textChat === "boolean") out.textChat = o.textChat;
   if (typeof o.voiceChat === "boolean") out.voiceChat = o.voiceChat;
 

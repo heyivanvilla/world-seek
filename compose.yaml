@@ -13,10 +13,11 @@ services:
       # Monthly Google Maps spend cap. See "Capping your Maps bill" in the README.
       MAPS_BUDGET_USD: ${MAPS_BUDGET_USD:-20}
     volumes:
-      # The Maps budget counter. This named volume is the whole reason the cap
-      # survives a redeploy — without it the counter starts at zero every deploy
-      # and stops capping anything. The server logs a [budget] line at boot
-      # saying which of the two it got.
+      # The Maps budget counter and the solo high-score board. This named volume
+      # is the whole reason either survives a redeploy — without it the counter
+      # starts at zero every deploy (and stops capping anything) and every high
+      # score is thrown away. The server logs [budget] and [leaderboard] lines at
+      # boot saying which of the two it got.
       - world-seek-data:/data
     restart: unless-stopped
 

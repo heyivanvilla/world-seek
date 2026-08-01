@@ -108,7 +108,8 @@ docker run -p 3000:3000 \
 ### Or with `docker compose`
 
 A [`compose.yaml`](compose.yaml) is included. It already declares the named volume the
-[Maps budget cap](#-capping-your-maps-bill) needs, so nothing extra to wire up:
+[Maps budget cap](#-capping-your-maps-bill) and the [high scores](#-high-scores) need, so
+nothing extra to wire up:
 
 ```bash
 NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your-key \
@@ -128,6 +129,7 @@ docker compose up --build
 | `NEXT_PUBLIC_TURN_CREDENTIAL` | **build** | — | TURN credential password, paired with `NEXT_PUBLIC_TURN_URL` |
 | `MAPS_BUDGET_USD` | runtime | — | Monthly Google Maps spend cap in USD (defaults to `20`); see [Capping your Maps bill](#-capping-your-maps-bill) |
 | `BUDGET_STATE_PATH` | runtime | — | Where the budget counter is stored (defaults to `/data/budget.json`) |
+| `LEADERBOARD_STATE_PATH` | runtime | — | Where solo high scores are stored (defaults to `/data/leaderboard.json`); see [High scores](#-high-scores) |
 
 ### 💸 Capping your Maps bill
 
@@ -256,6 +258,8 @@ src/components/         MapPicker, StreetView, the phase screens, TextChat, Voic
                         VoiceSettings
 src/app/                home page + /game/[code] room shell
 scripts/smoke.mjs       headless end-to-end test of the full game loop (server must be running)
+scripts/leaderboard.mjs headless end-to-end test of solo scoring + the high-score board
+scripts/initials.test.mjs unit test for the arcade initials cursor (no server needed)
 ```
 
 ## 🧪 Testing the game logic without a browser
@@ -264,16 +268,62 @@ With the dev server running:
 
 ```bash
 node scripts/smoke.mjs
+node scripts/leaderboard.mjs
 ```
 
-This drives three simulated players through create → join → start → hide → guess → results →
-finish → reconnect, asserting the server's behavior (no Maps key needed).
+The first drives three simulated players through create → join → start → hide → guess →
+results → finish → reconnect, asserting the server's behavior (no Maps key needed).
+
+The second plays full solo runs and checks the [high-score](#-high-scores) rules: that crafted
+scoring settings are ignored, that the recorded score is the server's rather than the client's,
+and that submissions are refused mid-game, in multiplayer, and on a second attempt. Point both
+at a scratch board so a local run can't touch real scores:
+
+```bash
+LEADERBOARD_STATE_PATH=./.data/leaderboard.json npm run dev
+```
+
+The three-letter entry cursor (arrows and taps move it, typing overwrites the slot under it)
+is a pure state machine in [`src/lib/initials.ts`](src/lib/initials.ts), tested on its own with
+no server or browser:
+
+```bash
+npx tsx scripts/initials.test.mjs
+```
+
+## 🏆 High scores
+
+Finish a **solo** run and you get the arcade cabinet treatment: punch in three letters and see
+where you landed. The board shows the top 50 — and if you didn't crack it, it skips straight to
+your own row so you can see exactly how far off you were. Anyone can browse it from the landing
+page without playing.
+
+Solo is the only eligible mode, because it's the only one where every player faces the same task
+under the same rules: a multiplayer score depends on who else was in the room and where they
+chose to hide. For the same reason the scoring constants (`FIXED_SCORING` in
+[`src/shared/types.ts`](src/shared/types.ts)) aren't configurable — 5 rounds, 5000 points for a
+perfect guess — and the server reads the submitted score off its own room state rather than
+trusting the client with it.
+
+> **The board needs a persistent volume**, exactly like the budget counter — same `/data`, same
+> caveats. The server prints its state at boot:
+>
+> ```
+> [leaderboard] 143 score(s) loaded from /data/leaderboard.json — top score 23,884
+> ```
+>
+> Seeing `no saved board … starting empty` after **every** deploy means scores are being thrown
+> away. Every run is kept (the same initials can hold ten spots) up to 10,000 entries, after
+> which the lowest scores fall off.
 
 ## ⚠️ Known limitations (MVP)
 
 - 💾 Room state is in-memory — a server restart drops live games.
 - 🛡️ Anti-cheat is panoId-based (the hider's coords aren't sent to guessers until the reveal),
   which is friendly-game grade, not bulletproof.
+- 🎯 Solo locations are generated in the player's own browser (the server has no Google
+  credentials), so a scripted client could generate a spot and then guess it exactly. The high
+  score board is friendly-competition grade for the same reason the rest of it is.
 - ⏱️ No per-phase timers — phases advance when everyone has acted, with a host "skip the wait"
   override.
 

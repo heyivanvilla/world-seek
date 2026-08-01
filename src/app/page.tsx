@@ -2,13 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { emitAck } from "@/lib/socket";
+import { emitAck, emitAction } from "@/lib/socket";
 import { saveSession } from "@/lib/session";
 import { DEFAULT_EMOJI } from "@/shared/emojis";
 import BudgetClosed from "@/components/BudgetClosed";
 import EmojiPicker from "@/components/EmojiPicker";
+import Leaderboard from "@/components/Leaderboard";
 import SfxControl from "@/components/SfxControl";
-import type { CreateAck } from "@/shared/types";
+import type { BoardAck, CreateAck, ScoreEntry } from "@/shared/types";
 
 export default function Home() {
   const router = useRouter();
@@ -20,6 +21,8 @@ export default function Home() {
   const [textChat, setTextChat] = useState(false);
   const [voiceChat, setVoiceChat] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [board, setBoard] = useState<{ top: ScoreEntry[]; total: number } | null>(null);
+  const [boardBusy, setBoardBusy] = useState(false);
   // True once the month's Maps budget is spent and the site is closed.
   const [closed, setClosed] = useState(false);
 
@@ -81,6 +84,15 @@ export default function Home() {
     return `${letters.slice(0, 3)}-${letters.slice(3)}`;
   }
 
+  async function openBoard() {
+    setBoardBusy(true);
+    setError(null);
+    const res = await emitAction<BoardAck>("leaderboard:top");
+    setBoardBusy(false);
+    if (res.ok) setBoard({ top: res.top, total: res.total });
+    else setError("Couldn't load the high scores right now — please try again.");
+  }
+
   function joinGame() {
     const c = code.trim().toLowerCase();
     if (!c) return;
@@ -88,6 +100,20 @@ export default function Home() {
   }
 
   if (closed) return <BudgetClosed />;
+
+  if (board) {
+    return (
+      <Leaderboard
+        top={board.top}
+        total={board.total}
+        footer={
+          <button className="secondary" onClick={() => setBoard(null)}>
+            Back
+          </button>
+        }
+      />
+    );
+  }
 
   return (
     <div className="center-screen">
@@ -230,6 +256,12 @@ export default function Home() {
             Join game
           </button>
         </div>
+
+        {/* Solo runs are scored against everyone else's — anyone can look, no
+            game required. */}
+        <button className="ghost" onClick={openBoard} disabled={boardBusy}>
+          {boardBusy ? "Loading…" : "🏆 High scores"}
+        </button>
 
         <p className="muted" style={{ textAlign: "center", fontSize: 13, margin: 0 }}>
           Created by{" "}

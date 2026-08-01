@@ -3,11 +3,11 @@
 export type Phase = "lobby" | "hiding" | "finding" | "results" | "finished";
 
 export interface Settings {
-  /** Points awarded for a perfect guess. */
+  /** Points awarded for a perfect guess. Fixed — see FIXED_SCORING. */
   maxPoints: number;
-  /** Distance (km) controlling how fast the score decays. Larger = more forgiving. */
+  /** Distance (km) controlling how fast the score decays. Fixed — see FIXED_SCORING. */
   scoreScaleKm: number;
-  /** Number of rounds in a solo game (the game picks one location per round). */
+  /** Number of rounds in a solo game (the game picks one location per round). Fixed. */
   soloRounds: number;
   /** Whether in-game text chat is enabled. */
   textChat: boolean;
@@ -15,10 +15,21 @@ export interface Settings {
   voiceChat: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = {
+/**
+ * The scoring rules, which are deliberately NOT configurable. Every solo score
+ * lands on a shared leaderboard, so it only means something if every run was
+ * played under the same rules. `sanitizeSettings` drops these keys from client
+ * payloads and `startSolo` re-asserts them, so there is no path — UI or crafted
+ * socket message — that changes them.
+ */
+export const FIXED_SCORING = {
   maxPoints: 5000,
   scoreScaleKm: 2000,
   soloRounds: 5,
+} as const;
+
+export const DEFAULT_SETTINGS: Settings = {
+  ...FIXED_SCORING,
   textChat: true,
   voiceChat: false,
 };
@@ -88,6 +99,12 @@ export interface Room {
   order: string[]; // shuffled player ids being guessed, one per round (multiplayer)
   currentRound: number; // index into order (multiplayer) or 0..soloRounds-1 (solo)
   targets: HidingSpot[]; // solo only: the system-picked location per round
+  /**
+   * Solo only: whether this game's final score has already been written to the
+   * leaderboard. One submission per game — and it survives a refresh, so the
+   * finished screen doesn't re-prompt for initials that were already entered.
+   */
+  leaderboardSubmitted: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -170,6 +187,9 @@ export interface PublicState {
 
   // results phase
   result: RoundResult | null;
+
+  // finished phase (solo)
+  leaderboardSubmitted: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -210,3 +230,30 @@ export type ReconnectAck =
 export type ActionAck =
   | { ok: true }
   | { ok: false; reason: "not_seated" | "rejected" | "budget" };
+
+// ---------------------------------------------------------------------------
+// Leaderboard
+// ---------------------------------------------------------------------------
+
+/** One recorded solo score. Persisted verbatim — see src/server-logic/leaderboard.ts. */
+export interface ScoreEntry {
+  /** Stable id, so the client can find "you" inside a list of identical initials. */
+  id: string;
+  /** Exactly 3 characters, A-Z. */
+  initials: string;
+  /** Avatar id (see src/shared/emojis.ts). */
+  emoji: string;
+  score: number;
+  /** Epoch ms. Also the tiebreaker: an earlier run holds the higher rank. */
+  ts: number;
+}
+
+export type BoardAck =
+  | { ok: true; top: ScoreEntry[]; total: number }
+  | { ok: false };
+
+export type SubmitScoreAck =
+  | { ok: true; entry: ScoreEntry; rank: number; total: number; top: ScoreEntry[] }
+  // "rejected": not a finished solo game, or a zero score.
+  // "bad_initials": not three letters, or on the blocklist.
+  | { ok: false; error: "rejected" | "bad_initials" | "already_submitted" };

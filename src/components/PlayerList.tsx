@@ -19,10 +19,7 @@ export default function PlayerList({
   speakingIds,
 }: Props) {
   return (
-    <div
-      className="stack"
-      style={{ gap: 8, maxHeight: "50vh", overflowY: "auto" }}
-    >
+    <div className="score-list" style={{ maxHeight: "50vh", overflowY: "auto" }}>
       {players.map((p) => (
         <div key={p.id} className="player-row">
           <div className="row" style={{ gap: 8 }}>
@@ -32,7 +29,7 @@ export default function PlayerList({
             >
               <img className="emoji-img" src={emojiUrl(p.emoji)} alt="" />
             </span>
-            <strong>{p.name}</strong>
+            <strong className="player-name">{p.name}</strong>
             {p.isGameMaster && <span className="badge">host</span>}
             {!p.connected && <span className="badge off">offline</span>}
           </div>
@@ -43,9 +40,7 @@ export default function PlayerList({
               </span>
             )}
             {showScore && (
-              <strong style={{ fontVariantNumeric: "tabular-nums" }}>
-                {p.totalScore.toLocaleString()}
-              </strong>
+              <strong className="player-score">{p.totalScore.toLocaleString()}</strong>
             )}
           </div>
         </div>

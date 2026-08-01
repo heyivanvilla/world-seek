@@ -87,7 +87,7 @@ export default function ResultsPhase({ state, onNext }: Props) {
             gap: 16,
           }}
         >
-          <div className="stack" style={{ gap: 4 }}>
+          <div className="stack score-list" style={{ gap: 4 }}>
             <span className="muted">
               Round {state.currentRound + 1} of {state.totalRounds}
             </span>
@@ -96,22 +96,22 @@ export default function ResultsPhase({ state, onNext }: Props) {
             </h2>
           </div>
 
-          <div className="stack" style={{ gap: 8 }}>
+          <div className="score-list">
             {result.guesses.map((g) => (
               <div key={g.playerId} className="player-row">
                 <div className="row" style={{ gap: 8 }}>
                   <span className="roster-avatar" aria-hidden="true">
                     <img className="emoji-img" src={emojiUrl(g.emoji)} alt="" />
                   </span>
-                  <strong>{g.name}</strong>
+                  <strong className="player-name">{g.name}</strong>
                   <span className="muted">{formatDistance(g.distanceKm)}</span>
                 </div>
-                <strong>+{g.points.toLocaleString()}</strong>
+                <strong className="player-score">+{g.points.toLocaleString()}</strong>
               </div>
             ))}
           </div>
 
-          <div className="stack" style={{ gap: 8 }}>
+          <div className="score-list">
             <strong className="muted">Standings</strong>
             {state.players.map((p) => (
               <div key={p.id} className="player-row">
@@ -119,23 +119,23 @@ export default function ResultsPhase({ state, onNext }: Props) {
                   <span className="roster-avatar" aria-hidden="true">
                     <img className="emoji-img" src={emojiUrl(p.emoji)} alt="" />
                   </span>
-                  <span>
-                    {p.name}
-                    {p.id === state.youId && <span className="badge"> you</span>}
-                  </span>
+                  <span className="player-name">{p.name}</span>
+                  {p.id === state.youId && <span className="badge">you</span>}
                 </div>
-                <strong>{p.totalScore.toLocaleString()}</strong>
+                <strong className="player-score">{p.totalScore.toLocaleString()}</strong>
               </div>
             ))}
           </div>
 
-          {state.youAreGameMaster ? (
-            <button onClick={onNext}>
-              {isLast ? "See final scores" : "Next round"}
-            </button>
-          ) : (
-            <p className="muted">Waiting for the host to continue…</p>
-          )}
+          <div className="score-list">
+            {state.youAreGameMaster ? (
+              <button onClick={onNext}>
+                {isLast ? "See final scores" : "Next round"}
+              </button>
+            ) : (
+              <p className="muted">Waiting for the host to continue…</p>
+            )}
+          </div>
         </div>
       </div>
     </div>

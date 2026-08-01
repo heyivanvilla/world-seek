@@ -1,5 +1,6 @@
 import {
   DEFAULT_SETTINGS,
+  FIXED_SCORING,
   type HidingSpot,
   type LatLng,
   type Player,
@@ -31,6 +32,7 @@ export function createRoom(
     order: [],
     currentRound: 0,
     targets: [],
+    leaderboardSubmitted: false,
   };
   return { room, player };
 }
@@ -258,6 +260,7 @@ export function returnToLobby(room: Room): boolean {
   room.order = [];
   room.targets = [];
   room.currentRound = 0;
+  room.leaderboardSubmitted = false;
   for (const p of room.players) {
     p.hiding = null;
     p.hasHidden = false;
@@ -288,6 +291,12 @@ export function startSolo(room: Room): boolean {
   room.order = [];
   room.targets = [];
   room.currentRound = 0;
+  room.leaderboardSubmitted = false;
+  // Backstop. sanitizeSettings already refuses these keys from the wire, but a
+  // solo score goes on a public board, so the rules are re-asserted at the one
+  // place a solo game begins — re-exposing a slider later can't silently make
+  // one run's points incomparable to every other run's.
+  room.settings = { ...room.settings, ...FIXED_SCORING };
   for (const p of room.players) {
     p.hiding = null;
     p.hasHidden = false;
